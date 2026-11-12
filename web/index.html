@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Pushpak">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
+<meta name="pushpak-token" content="{{PUSHPAK_TOKEN}}">
+<title>Pushpak</title>
+<link rel="manifest" href="/manifest.webmanifest?v=lotus">
+<link rel="apple-touch-icon" href="/icon-180.png?v=lotus">
+<link rel="icon" href="/icon-192.png?v=lotus">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div id="app">
+  <div id="offline" hidden>Mac is offline. Showing the last board.</div>
+  <main id="view"></main>
+</div>
+<nav id="tabbar" aria-label="Sections"></nav>
+<div id="scrim" hidden></div>
+<section id="drawer" role="dialog" aria-modal="true" hidden>
+  <div class="drawer-handle">
+    <div class="grabber"></div>
+    <div id="drawer-bar"></div>
+  </div>
+  <div id="drawer-body"></div>
+</section>
+<section id="chat" class="chat" aria-label="Worker session" hidden></section>
+<div id="toast" role="status" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>

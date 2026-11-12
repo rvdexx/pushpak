@@ -12,6 +12,7 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span, Text};
 use ratatui::widgets::{Block, BorderType, List, ListItem, ListState, Padding, Paragraph, Wrap};
 
+mod look;
 mod popup;
 mod settings;
 
@@ -72,7 +73,11 @@ fn event_loop(
         }
         app.tick()?;
         popup.forget_decided(app);
-        terminal.draw(|frame| draw(frame, app, &mode, &popup, &settings))?;
+        let look = look::Look::for_config(&app.cfg.terminal);
+        terminal.draw(|frame| {
+            draw(frame, app, &mode, &popup, &settings);
+            look.finish(frame.buffer_mut());
+        })?;
         if !event::poll(POLL)? {
             continue;
         }
@@ -508,6 +513,7 @@ fn handle_key(
 mod palette {
     use ratatui::style::Color;
 
+    pub const BG: Color = Color::Rgb(17, 18, 27);
     pub const TEXT: Color = Color::Rgb(192, 202, 245);
     pub const DIM: Color = Color::Rgb(115, 122, 162);
     pub const FAINT: Color = Color::Rgb(65, 72, 104);
@@ -624,9 +630,6 @@ fn centered(outer: Rect, width: u16, height: u16) -> Rect {
 }
 
 fn board_color(board: &Board) -> Color {
-    if board.is_main() && board.settings.color.is_none() {
-        return palette::BLUE;
-    }
     let (r, g, b) = board.color.rgb();
     Color::Rgb(r, g, b)
 }

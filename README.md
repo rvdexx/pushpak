@@ -263,7 +263,7 @@ jira_jql = "assignee = currentUser() AND resolution = Unresolved"
 filter = "-state:done"
 ```
 
-Colors: `blue`, `teal`, `violet`, `rose`, `amber`, `lime`, `coral`, `slate`. Every key is
+Colors: `lotus` (the default), `blue`, `teal`, `violet`, `rose`, `amber`, `lime`, `coral`, `slate`. Every key is
 optional. A board without `sources` reads the same sources as main. A board can also set
 `work_hours`, `slack_queries`, `gmail_query` and `extra_instructions`. Use `[boards.main]` to give
 main a name and color.
@@ -273,8 +273,9 @@ main a name and color.
 Press `,` (or `S`) on the board to open Settings. Every change is saved to `config.toml` at once
 and applies without a restart. Your comments and any keys Pushpak does not know stay in the file.
 
-- **General:** max workers, refresh interval, work hours, where Enter opens a worker, "about me",
-  skill hints for workers, and extra instructions for the ranking run.
+- **General:** max workers, refresh interval, work hours, where Enter opens a worker, Chrome for
+  workers, what happens after a computer restart, colours and symbols, "about me", skill hints for
+  workers, and extra instructions for the ranking run.
 - **Autonomy:** the global mode (the same one `t` switches) and the list of tools Autopilot still
   asks about.
 - **Models:** the worker model, the refresh model, and the light model for titles and drafts.
@@ -317,6 +318,34 @@ and applies without a restart. Your comments and any keys Pushpak does not know 
 
 Keys: `↑↓` move, `←→` change, `Enter` edit, `t` test a source or send a test notification, `Tab`
 or `1`-`9` change section, `Esc` back.
+
+### Terminals other than Ghostty
+
+The board paints its own dark background, so it looks the same on light and dark terminal themes.
+With **Colours** and **Symbols** on Auto, Pushpak picks what the terminal can show:
+
+| Terminal | Colours | Symbols |
+|---|---|---|
+| Ghostty, iTerm2, WezTerm, kitty | full colour | rich (lotus, icons) |
+| VS Code | full colour | plain |
+| Other terminals that set `COLORTERM=truecolor` | full colour | plain |
+| Terminal.app and anything else | 256 colours | plain |
+
+Inside tmux, Pushpak looks for the outer terminal's markers (for example `GHOSTTY_RESOURCES_DIR`
+or `LC_TERMINAL=iTerm2`). If colours look washed out inside tmux in a full-colour terminal, turn
+on 24-bit colour in tmux and restart the tmux server:
+
+```
+set -as terminal-features ",*:RGB"
+```
+
+You can always force a choice in Settings > General, or in `config.toml`:
+
+```toml
+[terminal]
+colors = "auto"   # auto | truecolor | 256
+symbols = "auto"  # auto | rich | plain
+```
 
 ## Claude accounts
 

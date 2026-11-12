@@ -12,6 +12,7 @@ const MAIN_BOARD_NAME: &str = "Main";
 #[serde(rename_all = "snake_case")]
 pub enum BoardColor {
     #[default]
+    Lotus,
     Blue,
     Teal,
     Violet,
@@ -23,7 +24,8 @@ pub enum BoardColor {
 }
 
 impl BoardColor {
-    pub const ALL: [BoardColor; 8] = [
+    pub const ALL: [BoardColor; 9] = [
+        BoardColor::Lotus,
         BoardColor::Blue,
         BoardColor::Teal,
         BoardColor::Violet,
@@ -36,6 +38,7 @@ impl BoardColor {
 
     pub fn as_str(self) -> &'static str {
         match self {
+            BoardColor::Lotus => "lotus",
             BoardColor::Blue => "blue",
             BoardColor::Teal => "teal",
             BoardColor::Violet => "violet",
@@ -49,6 +52,7 @@ impl BoardColor {
 
     pub fn rgb(self) -> (u8, u8, u8) {
         match self {
+            BoardColor::Lotus => (0xff, 0x4d, 0x6d),
             BoardColor::Blue => (0x5b, 0x8d, 0xef),
             BoardColor::Teal => (0x2a, 0xb3, 0xa6),
             BoardColor::Violet => (0x9d, 0x7c, 0xf2),
@@ -444,8 +448,9 @@ mod tests {
 
     #[test]
     fn colors_cycle_both_ways_and_names_become_keys() {
-        assert_eq!(BoardColor::Slate.next(), BoardColor::Blue);
-        assert_eq!(BoardColor::Blue.previous(), BoardColor::Slate);
+        assert_eq!(BoardColor::Slate.next(), BoardColor::Lotus);
+        assert_eq!(BoardColor::Lotus.previous(), BoardColor::Slate);
+        assert_eq!(BoardColor::default(), BoardColor::Lotus);
         assert_eq!(BoardColor::Blue.hex(), "#5b8def");
         assert_eq!(key_from_name("  Side Projects!! 2 "), "side-projects-2");
     }

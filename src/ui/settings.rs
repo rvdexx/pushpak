@@ -7,9 +7,9 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 
-use super::{Action, autonomy_color, autonomy_label, dim, one_line, palette, panel, pill};
+use super::{Action, autonomy_color, autonomy_label, dim, look, one_line, palette, panel, pill};
 use crate::app::{App, View};
-use crate::config::{LIGHT_MODEL, OpenIn, ResumeAfterRestart};
+use crate::config::{ColorMode, LIGHT_MODEL, OpenIn, ResumeAfterRestart, SymbolMode};
 use crate::config_edit::{self, Value};
 use crate::model::Autonomy;
 use crate::projects;
@@ -118,6 +118,8 @@ impl Section {
                 Field::OpenIn,
                 Field::WorkerChrome,
                 Field::ResumeAfterRestart,
+                Field::TerminalColors,
+                Field::TerminalSymbols,
                 Field::AboutMe,
                 Field::SkillHints,
                 Field::ExtraInstructions,
@@ -149,6 +151,8 @@ pub(super) enum Field {
     OpenIn,
     WorkerChrome,
     ResumeAfterRestart,
+    TerminalColors,
+    TerminalSymbols,
     AboutMe,
     SkillHints,
     ExtraInstructions,
@@ -196,6 +200,8 @@ impl Field {
             Field::OpenIn => "Enter opens a worker",
             Field::WorkerChrome => "Workers use Chrome",
             Field::ResumeAfterRestart => "After a restart",
+            Field::TerminalColors => "Colours",
+            Field::TerminalSymbols => "Symbols",
             Field::AboutMe => "About me",
             Field::SkillHints => "Skill hints",
             Field::ExtraInstructions => "Extra ranking notes",
@@ -222,6 +228,8 @@ impl Field {
             Field::WorkStart | Field::WorkEnd => "Automatic refreshes only run inside your work hours. Hours use the 24-hour clock.".into(),
             Field::WeekdaysOnly => "When on, automatic refreshes skip Saturday and Sunday.".into(),
             Field::OpenIn => "Where Enter opens a running worker: inside the board's own terminal (prefix then b comes back), or in a new Ghostty window. w always opens a new window.".into(),
+            Field::TerminalColors => format!("How the board draws colours. Auto uses full colour in Ghostty, iTerm2, WezTerm, kitty, VS Code and any terminal that announces it (COLORTERM=truecolor), and the 256 standard colours elsewhere, such as Terminal.app. This terminal: {}.", look::describe_colors(&app.cfg.terminal)),
+            Field::TerminalSymbols => format!("Rich uses symbols like the lotus. Plain swaps them for simple ones every font has, so columns stay lined up. Auto picks rich only in Ghostty, iTerm2, WezTerm and kitty. This terminal: {}.", look::describe_symbols(&app.cfg.terminal)),
             Field::ResumeAfterRestart => "What happens to workers that were running when the computer shut down. Ask shows U to resume them and X to keep them stopped. Resume starts them again by itself with their saved conversation. Off leaves them stopped. Workers over the limit wait in the queue.".into(),
             Field::WorkerChrome => "When on, each new worker starts with --chrome, so it can use your Chrome browser through the Claude in Chrome extension. Running workers keep their setting.".into(),
             Field::AboutMe => "Tells the ranking run who you are, which repos and people matter, and your GitHub login. It shapes every ranking.".into(),
@@ -284,6 +292,8 @@ impl Field {
             Field::PhoneLogin => Kind::Line,
             Field::OpenIn
             | Field::ResumeAfterRestart
+            | Field::TerminalColors
+            | Field::TerminalSymbols
             | Field::GlobalAutonomy
             | Field::WorkerModel
             | Field::RefreshModel
@@ -305,6 +315,8 @@ impl Field {
             Field::OpenIn => &["open_in"],
             Field::WorkerChrome => &["worker_chrome"],
             Field::ResumeAfterRestart => &["resume_after_restart"],
+            Field::TerminalColors => &["terminal", "colors"],
+            Field::TerminalSymbols => &["terminal", "symbols"],
             Field::AboutMe => &["collector", "about_me"],
             Field::SkillHints => &["collector", "skill_hints"],
             Field::ExtraInstructions => &["collector", "extra_instructions"],
@@ -389,6 +401,20 @@ impl Field {
                     stored: Some("new_window".into()),
                 },
             ],
+            Field::TerminalColors => COLOR_CHOICES
+                .iter()
+                .map(|(mode, label)| Choice {
+                    label: (*label).into(),
+                    stored: Some(mode.as_str().into()),
+                })
+                .collect(),
+            Field::TerminalSymbols => SYMBOL_CHOICES
+                .iter()
+                .map(|(mode, label)| Choice {
+                    label: (*label).into(),
+                    stored: Some(mode.as_str().into()),
+                })
+                .collect(),
             Field::ResumeAfterRestart => RESUME_CHOICES
                 .iter()
                 .map(|(mode, label)| Choice {
@@ -439,6 +465,8 @@ impl Field {
             ),
             Field::GlobalAutonomy => Some(app.global_autonomy.as_str().to_string()),
             Field::ResumeAfterRestart => Some(app.cfg.resume_after_restart.as_str().to_string()),
+            Field::TerminalColors => Some(app.cfg.terminal.colors.as_str().to_string()),
+            Field::TerminalSymbols => Some(app.cfg.terminal.symbols.as_str().to_string()),
             field => field.model_id(app),
         };
         self.choices(app)
@@ -447,6 +475,18 @@ impl Field {
             .unwrap_or(0)
     }
 }
+
+const COLOR_CHOICES: [(ColorMode, &str); 3] = [
+    (ColorMode::Auto, "Auto"),
+    (ColorMode::TrueColor, "Full colour"),
+    (ColorMode::Palette256, "256 colours"),
+];
+
+const SYMBOL_CHOICES: [(SymbolMode, &str); 3] = [
+    (SymbolMode::Auto, "Auto"),
+    (SymbolMode::Rich, "Rich"),
+    (SymbolMode::Plain, "Plain"),
+];
 
 const RESUME_CHOICES: [(ResumeAfterRestart, &str); 3] = [
     (ResumeAfterRestart::Ask, "Ask me"),
@@ -2174,7 +2214,7 @@ mod tests {
         let file = saved_file(&app);
         assert!(file.contains("[boards.side-work]"), "{file}");
         assert!(file.contains("name = \"Side Work\""));
-        assert!(file.contains("color = \"teal\""));
+        assert!(file.contains("color = \"blue\""));
         assert_eq!(app.boards.len(), 2);
         assert_eq!(screen.open_board.as_deref(), Some("side-work"));
         assert!(render(&screen, &app).contains("Boards › Side Work"));

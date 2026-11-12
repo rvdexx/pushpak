@@ -26,6 +26,7 @@ pub struct Config {
     pub worker_model: Option<String>,
     pub worker_chrome: bool,
     pub resume_after_restart: ResumeAfterRestart,
+    pub terminal: TerminalConfig,
     pub scratch_dir: String,
     pub repos: BTreeMap<String, RepoConfig>,
     pub outward: OutwardRules,
@@ -56,6 +57,53 @@ impl ResumeAfterRestart {
             ResumeAfterRestart::Off => "off",
         }
     }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ColorMode {
+    #[default]
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "truecolor")]
+    TrueColor,
+    #[serde(rename = "256")]
+    Palette256,
+}
+
+impl ColorMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ColorMode::Auto => "auto",
+            ColorMode::TrueColor => "truecolor",
+            ColorMode::Palette256 => "256",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum SymbolMode {
+    #[default]
+    Auto,
+    Rich,
+    Plain,
+}
+
+impl SymbolMode {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            SymbolMode::Auto => "auto",
+            SymbolMode::Rich => "rich",
+            SymbolMode::Plain => "plain",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct TerminalConfig {
+    pub colors: ColorMode,
+    pub symbols: SymbolMode,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -221,6 +269,7 @@ impl Default for Config {
             worker_model: None,
             worker_chrome: true,
             resume_after_restart: ResumeAfterRestart::Ask,
+            terminal: TerminalConfig::default(),
             scratch_dir: "~/.local/state/pushpak/scratch".to_string(),
             repos: BTreeMap::new(),
             outward: OutwardRules::default(),

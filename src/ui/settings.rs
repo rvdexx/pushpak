@@ -9,7 +9,7 @@ use ratatui::widgets::{List, ListItem, ListState, Paragraph, Wrap};
 
 use super::{Action, autonomy_color, autonomy_label, dim, one_line, palette, panel, pill};
 use crate::app::{App, View};
-use crate::config::{LIGHT_MODEL, OpenIn};
+use crate::config::{LIGHT_MODEL, OpenIn, ResumeAfterRestart};
 use crate::config_edit::{self, Value};
 use crate::model::Autonomy;
 use crate::projects;
@@ -117,6 +117,7 @@ impl Section {
                 Field::WeekdaysOnly,
                 Field::OpenIn,
                 Field::WorkerChrome,
+                Field::ResumeAfterRestart,
                 Field::AboutMe,
                 Field::SkillHints,
                 Field::ExtraInstructions,
@@ -147,6 +148,7 @@ pub(super) enum Field {
     WeekdaysOnly,
     OpenIn,
     WorkerChrome,
+    ResumeAfterRestart,
     AboutMe,
     SkillHints,
     ExtraInstructions,
@@ -193,6 +195,7 @@ impl Field {
             Field::WeekdaysOnly => "Weekdays only",
             Field::OpenIn => "Enter opens a worker",
             Field::WorkerChrome => "Workers use Chrome",
+            Field::ResumeAfterRestart => "After a restart",
             Field::AboutMe => "About me",
             Field::SkillHints => "Skill hints",
             Field::ExtraInstructions => "Extra ranking notes",
@@ -219,6 +222,7 @@ impl Field {
             Field::WorkStart | Field::WorkEnd => "Automatic refreshes only run inside your work hours. Hours use the 24-hour clock.".into(),
             Field::WeekdaysOnly => "When on, automatic refreshes skip Saturday and Sunday.".into(),
             Field::OpenIn => "Where Enter opens a running worker: inside the board's own terminal (prefix then b comes back), or in a new Ghostty window. w always opens a new window.".into(),
+            Field::ResumeAfterRestart => "What happens to workers that were running when the computer shut down. Ask shows U to resume them and X to keep them stopped. Resume starts them again by itself with their saved conversation. Off leaves them stopped. Workers over the limit wait in the queue.".into(),
             Field::WorkerChrome => "When on, each new worker starts with --chrome, so it can use your Chrome browser through the Claude in Chrome extension. Running workers keep their setting.".into(),
             Field::AboutMe => "Tells the ranking run who you are, which repos and people matter, and your GitHub login. It shapes every ranking.".into(),
             Field::SkillHints => "Your Claude Code skills and when to use them, for example /pr-ready <n> to drive my PR to merge. Workers get these in their first prompt.".into(),
@@ -279,6 +283,7 @@ impl Field {
             | Field::PhonePush => Kind::Toggle,
             Field::PhoneLogin => Kind::Line,
             Field::OpenIn
+            | Field::ResumeAfterRestart
             | Field::GlobalAutonomy
             | Field::WorkerModel
             | Field::RefreshModel
@@ -299,6 +304,7 @@ impl Field {
             Field::WeekdaysOnly => &["work_hours", "weekdays_only"],
             Field::OpenIn => &["open_in"],
             Field::WorkerChrome => &["worker_chrome"],
+            Field::ResumeAfterRestart => &["resume_after_restart"],
             Field::AboutMe => &["collector", "about_me"],
             Field::SkillHints => &["collector", "skill_hints"],
             Field::ExtraInstructions => &["collector", "extra_instructions"],
@@ -383,6 +389,13 @@ impl Field {
                     stored: Some("new_window".into()),
                 },
             ],
+            Field::ResumeAfterRestart => RESUME_CHOICES
+                .iter()
+                .map(|(mode, label)| Choice {
+                    label: (*label).into(),
+                    stored: Some(mode.as_str().into()),
+                })
+                .collect(),
             Field::GlobalAutonomy => AUTONOMY_CHOICES
                 .iter()
                 .map(|a| Choice {
@@ -425,6 +438,7 @@ impl Field {
                 .to_string(),
             ),
             Field::GlobalAutonomy => Some(app.global_autonomy.as_str().to_string()),
+            Field::ResumeAfterRestart => Some(app.cfg.resume_after_restart.as_str().to_string()),
             field => field.model_id(app),
         };
         self.choices(app)
@@ -433,6 +447,12 @@ impl Field {
             .unwrap_or(0)
     }
 }
+
+const RESUME_CHOICES: [(ResumeAfterRestart, &str); 3] = [
+    (ResumeAfterRestart::Ask, "Ask me"),
+    (ResumeAfterRestart::Auto, "Resume by itself"),
+    (ResumeAfterRestart::Off, "Leave them stopped"),
+];
 
 fn phone_help(app: &App) -> String {
     let web = &app.cfg.web;
@@ -1660,6 +1680,20 @@ mod tests {
         press(&mut screen, &mut app, KeyCode::Enter);
         assert!(!app.cfg.worker_chrome);
         assert!(saved_file(&app).contains("worker_chrome = false"));
+    }
+
+    #[test]
+    fn after_restart_choice_steps_from_ask_to_resume_and_saves() {
+        let mut app = app();
+        app.view = View::Settings;
+        let mut screen = SettingsScreen {
+            row: 7,
+            ..Default::default()
+        };
+        assert_eq!(app.cfg.resume_after_restart, ResumeAfterRestart::Ask);
+        press(&mut screen, &mut app, KeyCode::Right);
+        assert_eq!(app.cfg.resume_after_restart, ResumeAfterRestart::Auto);
+        assert!(saved_file(&app).contains("resume_after_restart = \"auto\""));
     }
 
     fn git_repo(remote: &str) -> tempfile::TempDir {

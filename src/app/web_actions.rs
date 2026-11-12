@@ -47,6 +47,21 @@ impl App {
         }
     }
 
+    fn web_after_restart(&mut self, resume: bool) -> Outcome {
+        if self.interrupted == 0 {
+            return refuse("No workers are waiting after a restart");
+        }
+        if resume {
+            let count = self.resume_interrupted()?;
+            done(format!(
+                "Resuming {count}. Workers over the limit wait in the queue."
+            ))
+        } else {
+            let count = self.keep_interrupted_stopped()?;
+            done(format!("Kept {count} stopped"))
+        }
+    }
+
     fn web_card(&self, id: &str) -> Result<Option<Card>> {
         self.store.card(id)
     }
@@ -119,6 +134,7 @@ impl App {
                 done("Notifications are on for this phone")
             }
             WebCommand::TestPush => self.test_push(),
+            WebCommand::AfterRestart { resume } => self.web_after_restart(resume),
         }
     }
 

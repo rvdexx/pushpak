@@ -87,6 +87,9 @@ pub enum WebCommand {
         subscription: Value,
     },
     TestPush,
+    AfterRestart {
+        resume: bool,
+    },
 }
 
 pub type WebReply = std::result::Result<String, String>;
@@ -488,6 +491,9 @@ fn command_for(path: &str, body: &str) -> std::result::Result<WebCommand, Reply>
             .map(|subscription| WebCommand::Subscribe { subscription })
             .ok_or_else(|| Reply::error(400, "subscription is missing")),
         "/api/push/test" => Ok(WebCommand::TestPush),
+        "/api/restart" => flag("resume")
+            .map(|resume| WebCommand::AfterRestart { resume })
+            .ok_or_else(|| Reply::error(400, "resume must be true or false")),
         _ => Err(Reply::error(404, "not found")),
     }
 }
@@ -743,6 +749,14 @@ mod tests {
         assert_eq!(
             command_sent("/api/refresh", ""),
             WebCommand::Refresh { board: None }
+        );
+        assert_eq!(
+            command_sent("/api/restart", r#"{"resume": true}"#),
+            WebCommand::AfterRestart { resume: true }
+        );
+        assert_eq!(
+            command_sent("/api/restart", r#"{"resume": false}"#),
+            WebCommand::AfterRestart { resume: false }
         );
         assert_eq!(
             command_sent("/api/refresh", r#"{"board": "work"}"#),

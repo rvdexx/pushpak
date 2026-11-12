@@ -473,6 +473,17 @@ function approvalsBanner(count) {
     icon("chevron", 18));
 }
 
+function restartBanner(count) {
+  const workers = count === 1 ? "1 worker" : `${count} workers`;
+  return h("div", { class: "restart" },
+    h("div", { class: "txt" },
+      h("strong", {}, `${workers} stopped when the computer restarted`),
+      h("small", {}, "Resume picks up each saved conversation. Workers over the limit wait in the queue.")),
+    h("div", { class: "actions" },
+      h("button", { class: "btn primary", onclick: (e) => act("/api/restart", { resume: true }, e.currentTarget) }, icon("play", 18), "Resume"),
+      h("button", { class: "btn outline", onclick: (e) => act("/api/restart", { resume: false }, e.currentTarget) }, "Keep stopped")));
+}
+
 function homeView() {
   const snap = ui.snap;
   const needs = cardsIn("needs_you");
@@ -490,6 +501,7 @@ function homeView() {
     statusChips(),
   ];
   if (snap.banner) parts.push(h("div", { class: "notice" }, icon("alert", 20), h("span", {}, snap.banner)));
+  if (snap.interrupted) parts.push(restartBanner(snap.interrupted));
   if (snap.approvals.length) parts.push(approvalsBanner(snap.approvals.length));
   if (needs.length) parts.push(section("Needs you", h("div", { class: "list" }, needs.map(cardItem))));
   if (running.length) parts.push(section("Running now", h("div", { class: "carousel" }, running.map(cardTile))));

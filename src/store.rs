@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use anyhow::Result;
-use chrono::Utc;
+use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::board::Column;
@@ -407,6 +407,35 @@ impl Store {
             params![card_id, now(), kind, text],
         )?;
         Ok(())
+    }
+
+    pub fn last_start_at(&self, card_id: &str) -> Result<Option<DateTime<Utc>>> {
+        let raw: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT at FROM events WHERE card_id = ?1 AND kind = 'start' ORDER BY id DESC LIMIT 1",
+                params![card_id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        Ok(raw
+            .and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
+            .map(|at| at.with_timezone(&Utc)))
+    }
+
+    pub fn interrupted_cards(&self, restart_event: &str) -> Result<Vec<String>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT c.id FROM cards c
+             WHERE c.state = 'stopped'
+               AND (SELECT e.kind FROM events e
+                    WHERE e.card_id = c.id AND e.kind IN ('start', 'stop', ?1)
+                    ORDER BY e.id DESC LIMIT 1) = ?1
+             ORDER BY c.rank, c.id",
+        )?;
+        let ids = stmt
+            .query_map(params![restart_event], |r| r.get(0))?
+            .collect::<rusqlite::Result<Vec<String>>>()?;
+        Ok(ids)
     }
 
     pub fn events(&self, card_id: &str, limit: usize) -> Result<Vec<Event>> {

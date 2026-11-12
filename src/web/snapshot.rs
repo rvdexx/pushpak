@@ -29,6 +29,7 @@ pub struct Snapshot {
     pub accounts: Vec<AccountChoice>,
     pub auto_switch: AutoSwitchView,
     pub push: bool,
+    pub interrupted: usize,
     #[serde(skip)]
     pub windows: HashMap<String, String>,
 }
@@ -227,6 +228,7 @@ pub fn build(app: &App) -> Snapshot {
             switch_at: app.cfg.accounts.switch_at,
         },
         push: app.cfg.web.push,
+        interrupted: app.interrupted,
         windows,
     }
 }

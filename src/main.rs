@@ -3,6 +3,7 @@ mod app;
 mod apps;
 mod board;
 mod boards;
+mod boot;
 mod collector;
 mod config;
 mod config_edit;

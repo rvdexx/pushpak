@@ -25,6 +25,7 @@ pub struct Config {
     pub claude_command: String,
     pub worker_model: Option<String>,
     pub worker_chrome: bool,
+    pub resume_after_restart: ResumeAfterRestart,
     pub scratch_dir: String,
     pub repos: BTreeMap<String, RepoConfig>,
     pub outward: OutwardRules,
@@ -36,6 +37,25 @@ pub struct Config {
     pub web: WebConfig,
     #[serde(skip_serializing_if = "BTreeMap::is_empty")]
     pub boards: BTreeMap<String, BoardConfig>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ResumeAfterRestart {
+    #[default]
+    Ask,
+    Auto,
+    Off,
+}
+
+impl ResumeAfterRestart {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ResumeAfterRestart::Ask => "ask",
+            ResumeAfterRestart::Auto => "auto",
+            ResumeAfterRestart::Off => "off",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -200,6 +220,7 @@ impl Default for Config {
             claude_command: "claude".to_string(),
             worker_model: None,
             worker_chrome: true,
+            resume_after_restart: ResumeAfterRestart::Ask,
             scratch_dir: "~/.local/state/pushpak/scratch".to_string(),
             repos: BTreeMap::new(),
             outward: OutwardRules::default(),

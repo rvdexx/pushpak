@@ -197,6 +197,19 @@ h1 { margin: 0; font-size: 30px; line-height: 1.15; font-weight: 700; letter-spa
 }
 .notice .ic { color: var(--yellow); }
 
+.restart {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface));
+  margin-bottom: 26px;
+}
+.restart .txt { display: flex; flex-direction: column; gap: 2px; }
+.restart .txt small { color: var(--muted); }
+.restart .actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
 .banner {
   display: flex;
   align-items: center;

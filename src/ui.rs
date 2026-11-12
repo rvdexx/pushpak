@@ -486,6 +486,12 @@ fn handle_key(
         (View::Board, KeyCode::Char('N')) => return Ok(Action::NewCard { start: false }),
         (View::Board, KeyCode::Char('T')) => app.toggle_card_autonomy()?,
         (View::Board, KeyCode::Char('A')) => app.cycle_account()?,
+        (View::Board, KeyCode::Char('U')) if app.interrupted > 0 => {
+            app.resume_interrupted()?;
+        }
+        (View::Board, KeyCode::Char('X')) if app.interrupted > 0 => {
+            app.keep_interrupted_stopped()?;
+        }
         (View::Board, KeyCode::Char('x')) => app.stop_selected()?,
         (View::Board, KeyCode::Char('w')) => app.open_selected_in_new_window(),
         (View::Board, KeyCode::Char('d')) => app.close_selected()?,
@@ -1258,6 +1264,10 @@ fn draw_help(frame: &mut Frame, area: Rect) {
                 ("T", "cycle autonomy for this card only"),
                 ("w", "open the card's worker in a new Ghostty window"),
                 ("x", "stop the worker (ends its tmux session)"),
+                (
+                    "U / X",
+                    "after a computer restart: resume the cut-off workers, or keep them stopped",
+                ),
                 ("d", "close the card as done"),
                 ("o", "open the source link"),
                 ("r", "refresh this board: collect and rank your work now"),
@@ -1456,6 +1466,10 @@ fn footer_lines(app: &App, mode: &Mode, settings: &SettingsScreen) -> Paragraph<
         (None, Some(err)) => Line::from(Span::styled(
             format!(" last refresh failed: {err}"),
             Style::new().fg(palette::RED),
+        )),
+        (None, None) if app.interrupted > 0 && app.view == View::Board => Line::from(Span::styled(
+            format!(" {}", crate::app::interrupted_hint(app.interrupted)),
+            Style::new().fg(palette::YELLOW),
         )),
         _ => Line::default(),
     };

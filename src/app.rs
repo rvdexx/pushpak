@@ -5,7 +5,7 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
-use chrono::{DateTime, Datelike, Local, Timelike, Weekday};
+use chrono::{DateTime, Datelike, Local, Timelike, Utc, Weekday};
 use serde_json::Value;
 
 use crate::apps::{self, AppState, ExternalApp};
@@ -27,10 +27,12 @@ use crate::watch::Watcher;
 use std::cell::{Cell, RefCell};
 
 mod account_switch;
+mod restart;
 mod web_actions;
 
 use account_switch::{ACTIVE_ACCOUNT_SETTING, cswap_binary};
 pub use account_switch::{AccountState, saved_run_as};
+pub use restart::interrupted_hint;
 
 const AUTONOMY_SETTING: &str = "global_autonomy";
 const LAST_REFRESH_SETTING: &str = "last_refresh";
@@ -114,6 +116,8 @@ pub struct App {
     app_states: RefCell<HashMap<&'static str, AppState>>,
     pub web: Option<std::sync::Arc<crate::web::Hub>>,
     pub pusher: Option<crate::web::push::Pusher>,
+    pub interrupted: usize,
+    boot_time: Option<DateTime<Utc>>,
 }
 
 struct DraftDone {
@@ -220,6 +224,8 @@ impl App {
             app_states: RefCell::new(HashMap::new()),
             web: None,
             pusher: None,
+            interrupted: 0,
+            boot_time: crate::boot::boot_time(),
         };
         app.sync_run_as();
         if expired > 0 {
@@ -254,6 +260,7 @@ impl App {
             .or_else(|| self.visible.first().copied())
             .unwrap_or(0);
         self.approvals = self.store.pending_approvals()?;
+        self.interrupted = self.waiting_after_restart()?;
         self.approval_selected = self
             .approval_selected
             .min(self.approvals.len().saturating_sub(1));
@@ -580,6 +587,15 @@ impl App {
                 self.store.add_event(id, "stop", &clip(&last))?;
             }
             "SessionEnd" => {
+                let reason = text("reason").unwrap_or_default();
+                if card.state.has_live_worker()
+                    && restart::ended_by_shutdown(&reason)
+                    && self.cut_off_by_restart(card)?
+                {
+                    self.record_restart_stop(card)?;
+                    self.after_restart_stops(1)?;
+                    return self.after_worker_left();
+                }
                 if card.state.has_live_worker() || card.state == CardState::Queued {
                     self.store.set_state(id, CardState::Stopped)?;
                 }
@@ -1509,6 +1525,7 @@ impl App {
         if let Some(live) = newest_live {
             self.replay_outbox()?;
             self.mark_vanished_windows(&live)?;
+            self.resume_if_auto()?;
             self.after_worker_left()?;
             self.reload()?;
         }
@@ -1534,6 +1551,7 @@ impl App {
 
     fn mark_vanished_windows(&mut self, live: &HashSet<String>) -> Result<()> {
         let mut missing_now = HashSet::new();
+        let mut cut_off = 0;
         self.started_windows
             .retain(|_, at| at.elapsed() < WINDOW_START_GRACE);
         for card in self.cards.clone() {
@@ -1550,12 +1568,17 @@ impl App {
                 missing_now.insert(window.clone());
                 continue;
             }
+            if self.cut_off_by_restart(&card)? {
+                self.record_restart_stop(&card)?;
+                cut_off += 1;
+                continue;
+            }
             self.deny_all_for(&card.id, "The worker window closed.")?;
             self.store.set_state(&card.id, CardState::Stopped)?;
             self.store.add_event(&card.id, "stop", "window closed")?;
         }
         self.missing_once = missing_now;
-        Ok(())
+        self.after_restart_stops(cut_off)
     }
 
     pub fn refresh_due(&self, now: DateTime<Local>) -> Option<String> {
